@@ -68,11 +68,24 @@ export interface MergeRange {
   e: { r: number; c: number };
 }
 
+export interface CellBorderSide {
+  style: string;
+  color?: string;
+}
+
+export interface CellBorders {
+  top?: CellBorderSide;
+  right?: CellBorderSide;
+  bottom?: CellBorderSide;
+  left?: CellBorderSide;
+}
+
 export interface CellStyleInfo {
   bg?: string;
   fg?: string;
   bold?: boolean;
   align?: 'left' | 'center' | 'right';
+  borders?: CellBorders;
 }
 
 export interface SheetTabContent {

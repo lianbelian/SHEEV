@@ -60,6 +60,7 @@ export interface ImageExportOptions {
   orientation: 'portrait' | 'landscape';
   backgroundColor: string;
   showGridlines: boolean;
+  showRowColHeaders: boolean;
   useCellColors: boolean;
   fontFamily: string;
   colWidth: number; // 0 = auto-fit isi teks (default 0 untuk bentuk riil)
@@ -162,7 +163,8 @@ function computeSheetLayout(
   const rows = block.rows.slice(rStart, rEnd).map((r) => r.slice(cStart, cEnd));
   const colsCount = Math.max(headers.length, 1);
 
-  const rowNumColWidth = block.isRawGrid ? 46 : 0;
+  const showHeadersBar = block.isRawGrid ? opts.showRowColHeaders : true;
+  const rowNumColWidth = block.isRawGrid && opts.showRowColHeaders ? 46 : 0;
 
   // Hitung lebar tiap kolom berdasarkan teks terpanjang (jika opts.colWidth <= 0 pakai auto-fit)
   ctx.font = `400 12px ${opts.fontFamily}`;
@@ -193,7 +195,11 @@ function computeSheetLayout(
     return Math.max(opts.rowHeight, maxLines * lineHeight + 12);
   });
 
-  const headerRowHeight = block.isRawGrid ? 28 : Math.max(opts.rowHeight, 34);
+  const headerRowHeight = showHeadersBar
+    ? block.isRawGrid
+      ? 28
+      : Math.max(opts.rowHeight, 34)
+    : 0;
   const tableWidth = rowNumColWidth + colWidths.reduce((a, b) => a + b, 0);
   const tableHeight = headerRowHeight + rowHeights.reduce((a, b) => a + b, 0);
 
@@ -202,6 +208,7 @@ function computeSheetLayout(
     rows,
     cStart,
     rStart,
+    showHeadersBar,
     rowNumColWidth,
     colWidths,
     rowHeights,
@@ -280,50 +287,52 @@ export function renderTableToCanvas(
     const startX = opts.margin;
     const startY = cursorY;
 
-    // 1. Gambar Header Kolom (A, B, C... bergaya spreadsheet riil jika isRawGrid, atau hijau SHEEV jika bukan)
-    if (block.isRawGrid) {
-      // Sudut kiri atas
-      ctx.fillStyle = '#F1F5F9';
-      ctx.fillRect(startX, startY, layout.rowNumColWidth, layout.headerRowHeight);
-      if (opts.showGridlines) {
-        ctx.strokeStyle = '#CBD5E1';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(startX, startY, layout.rowNumColWidth, layout.headerRowHeight);
-      }
-
-      let colX = startX + layout.rowNumColWidth;
-      layout.headers.forEach((h, cIdx) => {
-        const w = layout.colWidths[cIdx];
+    // 1. Gambar Header Kolom (A, B, C... opsional jika isRawGrid, atau hijau SHEEV jika bukan)
+    if (layout.showHeadersBar) {
+      if (block.isRawGrid) {
+        // Sudut kiri atas
         ctx.fillStyle = '#F1F5F9';
-        ctx.fillRect(colX, startY, w, layout.headerRowHeight);
+        ctx.fillRect(startX, startY, layout.rowNumColWidth, layout.headerRowHeight);
         if (opts.showGridlines) {
           ctx.strokeStyle = '#CBD5E1';
-          ctx.strokeRect(colX, startY, w, layout.headerRowHeight);
+          ctx.lineWidth = 1;
+          ctx.strokeRect(startX, startY, layout.rowNumColWidth, layout.headerRowHeight);
         }
-        ctx.fillStyle = '#475569';
-        ctx.font = `600 12px ${opts.fontFamily}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(h, colX + w / 2, startY + layout.headerRowHeight / 2);
-        colX += w;
-      });
-      ctx.textAlign = 'left';
-    } else {
-      let colX = startX;
-      layout.headers.forEach((h, cIdx) => {
-        const w = layout.colWidths[cIdx];
-        ctx.fillStyle = '#10B981';
-        ctx.fillRect(colX, startY, w, layout.headerRowHeight);
-        if (opts.showGridlines) {
-          ctx.strokeStyle = '#059669';
-          ctx.strokeRect(colX, startY, w, layout.headerRowHeight);
-        }
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = `700 12px ${opts.fontFamily}`;
-        ctx.textBaseline = 'middle';
-        ctx.fillText(h, colX + opts.padding, startY + layout.headerRowHeight / 2);
-        colX += w;
-      });
+
+        let colX = startX + layout.rowNumColWidth;
+        layout.headers.forEach((h, cIdx) => {
+          const w = layout.colWidths[cIdx];
+          ctx.fillStyle = '#F1F5F9';
+          ctx.fillRect(colX, startY, w, layout.headerRowHeight);
+          if (opts.showGridlines) {
+            ctx.strokeStyle = '#CBD5E1';
+            ctx.strokeRect(colX, startY, w, layout.headerRowHeight);
+          }
+          ctx.fillStyle = '#475569';
+          ctx.font = `600 12px ${opts.fontFamily}`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(h, colX + w / 2, startY + layout.headerRowHeight / 2);
+          colX += w;
+        });
+        ctx.textAlign = 'left';
+      } else {
+        let colX = startX;
+        layout.headers.forEach((h, cIdx) => {
+          const w = layout.colWidths[cIdx];
+          ctx.fillStyle = '#10B981';
+          ctx.fillRect(colX, startY, w, layout.headerRowHeight);
+          if (opts.showGridlines) {
+            ctx.strokeStyle = '#059669';
+            ctx.strokeRect(colX, startY, w, layout.headerRowHeight);
+          }
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = `700 12px ${opts.fontFamily}`;
+          ctx.textBaseline = 'middle';
+          ctx.fillText(h, colX + opts.padding, startY + layout.headerRowHeight / 2);
+          colX += w;
+        });
+      }
     }
 
     // Precompute koordinat X tiap kolom & koordinat Y tiap baris
@@ -356,8 +365,8 @@ export function renderTableToCanvas(
       const y = rowOffsets[rIdx];
       const rh = layout.rowHeights[rIdx];
 
-      // Nomor baris di sisi kiri untuk grid riil
-      if (block.isRawGrid) {
+      // Nomor baris di sisi kiri (opsional sesuai showRowColHeaders)
+      if (block.isRawGrid && opts.showRowColHeaders) {
         ctx.fillStyle = '#F8FAFC';
         ctx.fillRect(startX, y, layout.rowNumColWidth, rh);
         if (opts.showGridlines) {
@@ -399,9 +408,8 @@ export function renderTableToCanvas(
           for (let ri = rIdx; ri <= endR; ri++) cellH += layout.rowHeights[ri];
         }
 
-        const cellStyle = opts.useCellColors
-          ? block.cellStyles[`${rIdx + layout.rStart}:${cIdx + layout.cStart}`]
-          : undefined;
+        const fullStyle = block.cellStyles[`${rIdx + layout.rStart}:${cIdx + layout.cStart}`];
+        const cellStyle = opts.useCellColors ? fullStyle : undefined;
 
         ctx.fillStyle = cellStyle?.bg || '#FFFFFF';
         ctx.fillRect(x, y, cellW, cellH);
@@ -410,6 +418,35 @@ export function renderTableToCanvas(
           ctx.strokeStyle = '#CBD5E1';
           ctx.lineWidth = 1;
           ctx.strokeRect(x, y, cellW, cellH);
+        }
+
+        // Selalu gambar border eksplisit dari spreadsheet asli (tidak ikut hilang meski showGridlines = false)
+        const borders = fullStyle?.borders;
+        if (borders) {
+          const drawSide = (
+            x1: number,
+            y1: number,
+            x2: number,
+            y2: number,
+            side?: { style: string; color?: string }
+          ) => {
+            if (!side) return;
+            ctx.beginPath();
+            ctx.strokeStyle = side.color || '#111827';
+            ctx.lineWidth =
+              side.style === 'thick' || side.style === 'double'
+                ? 2.6
+                : side.style === 'medium'
+                ? 1.8
+                : 1.1;
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+          };
+          drawSide(x, y, x + cellW, y, borders.top);
+          drawSide(x + cellW, y, x + cellW, y + cellH, borders.right);
+          drawSide(x, y + cellH, x + cellW, y + cellH, borders.bottom);
+          drawSide(x, y, x, y + cellH, borders.left);
         }
 
         const val = row[cIdx] ?? '';
@@ -654,6 +691,7 @@ async function exportMergedBlocks(
     orientation: 'landscape',
     backgroundColor: '#FFFFFF',
     showGridlines: true,
+    showRowColHeaders: true,
     useCellColors: true,
     fontFamily: 'Inter, system-ui, sans-serif',
     colWidth: 0, // Auto-fit agar tidak terpotong

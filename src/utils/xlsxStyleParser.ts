@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import * as XLSX from 'xlsx';
-import type { CellStyleInfo } from '../types/models';
+import type { CellBorderSide, CellBorders, CellStyleInfo } from '../types/models';
 
 const DEFAULT_THEME_COLORS = [
   '#FFFFFF', // 0 lt1
@@ -113,10 +113,29 @@ export async function extractXlsxStylesBySheet(
       fonts.push({ color, bold });
     });
 
+    const bordersList: (CellBorders | undefined)[] = [];
+    stylesDoc.querySelectorAll('borders > border').forEach((borderEl) => {
+      const parseSide = (tag: string): CellBorderSide | undefined => {
+        const sideEl = borderEl.querySelector(tag);
+        const st = sideEl?.getAttribute('style');
+        if (!st || st === 'none') return undefined;
+        const col = parseColorElement(sideEl?.querySelector('color'), themeColors);
+        return { style: st, color: col };
+      };
+      const b: CellBorders = {
+        top: parseSide('top'),
+        right: parseSide('right'),
+        bottom: parseSide('bottom'),
+        left: parseSide('left'),
+      };
+      bordersList.push(b.top || b.right || b.bottom || b.left ? b : undefined);
+    });
+
     const cellXfs: CellStyleInfo[] = [];
     stylesDoc.querySelectorAll('cellXfs > xf').forEach((xfEl) => {
       const fillId = parseInt(xfEl.getAttribute('fillId') || '0', 10);
       const fontId = parseInt(xfEl.getAttribute('fontId') || '0', 10);
+      const borderId = parseInt(xfEl.getAttribute('borderId') || '0', 10);
       const alignment = xfEl.querySelector('alignment');
       const horiz = alignment?.getAttribute('horizontal') as
         | 'left'
@@ -126,11 +145,13 @@ export async function extractXlsxStylesBySheet(
 
       const bg = fills[fillId];
       const fnt = fonts[fontId];
+      const borders = bordersList[borderId];
       cellXfs.push({
         bg: bg && bg !== '#FFFFFF' ? bg : undefined,
         fg: fnt?.color,
         bold: fnt?.bold || undefined,
         align: horiz === 'center' || horiz === 'right' || horiz === 'left' ? horiz : undefined,
+        borders,
       });
     });
 
@@ -182,7 +203,7 @@ export async function extractXlsxStylesBySheet(
         if (!sAttr || !rAttr) return;
         const xfIdx = parseInt(sAttr, 10);
         const style = cellXfs[xfIdx];
-        if (!style || (!style.bg && !style.fg && !style.bold && !style.align)) return;
+        if (!style || (!style.bg && !style.fg && !style.bold && !style.align && !style.borders)) return;
 
         const addr = XLSX.utils.decode_cell(rAttr);
         const relR = addr.r - range.s.r;

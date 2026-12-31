@@ -43,6 +43,8 @@ export const ExportPage: React.FC = () => {
   const [tabSearch, setTabSearch] = useState('');
   const [multiTabMode, setMultiTabMode] = useState<MultiTabMode>('merged');
   const [useCellColors, setUseCellColors] = useState<boolean>(true);
+  const [showRowColHeaders, setShowRowColHeaders] = useState<boolean>(true);
+  const [showGridlines, setShowGridlines] = useState<boolean>(true);
 
   const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(null);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -118,7 +120,7 @@ export const ExportPage: React.FC = () => {
       const outputName = await exportTableData(
         activeTable,
         format,
-        { useCellColors },
+        { useCellColors, showRowColHeaders, showGridlines },
         selectedTabs,
         multiTabMode
       );
@@ -295,6 +297,24 @@ export const ExportPage: React.FC = () => {
                   Polos (Tanpa Warna)
                 </button>
               </div>
+              <label className="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={showRowColHeaders}
+                  onChange={(e) => setShowRowColHeaders(e.target.checked)}
+                  className="w-3.5 h-3.5 rounded text-[#15370D]"
+                />
+                <span>Abjad & Nomor (A,B,C / 1,2,3)</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={showGridlines}
+                  onChange={(e) => setShowGridlines(e.target.checked)}
+                  className="w-3.5 h-3.5 rounded text-[#15370D]"
+                />
+                <span>Grid Tipis</span>
+              </label>
               <Link
                 to="/import"
                 className="text-xs font-semibold text-[#15370D] dark:text-[#E5CD82] hover:underline"

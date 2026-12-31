@@ -22,6 +22,7 @@ export const ImageStudioPage: React.FC = () => {
     orientation: 'landscape',
     backgroundColor: '#FFFFFF',
     showGridlines: true,
+    showRowColHeaders: true,
     useCellColors: true,
     fontFamily: 'Inter, system-ui, sans-serif',
     colWidth: 0, // 0 = Auto-Fit sesuai isi sel agar mirip spreadsheet riil
@@ -328,11 +329,20 @@ export const ImageStudioPage: React.FC = () => {
             <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
               <input
                 type="checkbox"
+                checked={options.showRowColHeaders}
+                onChange={(e) => setOptions({ ...options, showRowColHeaders: e.target.checked })}
+                className="w-4 h-4 rounded text-[#15370D]"
+              />
+              <span>Tampilkan Abjad & Nomor (A,B,C / 1,2,3)</span>
+            </label>
+            <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+              <input
+                type="checkbox"
                 checked={options.showGridlines}
                 onChange={(e) => setOptions({ ...options, showGridlines: e.target.checked })}
                 className="w-4 h-4 rounded text-[#15370D]"
               />
-              <span>Tampilkan Gridlines</span>
+              <span>Tampilkan Grid Tipis (Border tebal asli tetap tampil)</span>
             </label>
             <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
               <input
